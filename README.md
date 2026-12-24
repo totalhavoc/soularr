@@ -33,11 +33,18 @@ Make sure Lidarr can see your Slskd download directory, if you are running Lidar
 
 The script requires an api key from Slskd. Take a look at their [docs](https://github.com/slskd/slskd/blob/master/docs/config.md#authentication) on how to set it up (all you have to do is add it to the yml file under `web, authentication, api_keys, my_api_key`).
 
-Soularr cancels its failed transfers by ID. It leaves slskd's completed transfer
-history and files from failed downloads in place, since another user of the same
-slskd instance may share the download directory. Check for partial files after a
-failed album. Configure slskd to remove completed transfers if you want that
-history cleared automatically.
+Soularr cancels its own failed transfers by ID, but leaves files from failed downloads in place, since another user of the same Slskd instance may share the download directory. Check for partial files after a failed album.
+
+Soularr doesn't clear finished downloads from Slskd's transfer list, so other tools or manual downloads using the same Slskd instance aren't affected. To have Slskd clear them automatically, set the `retention` options in your `slskd.yml` (values are in minutes):
+
+```yaml
+retention:
+  transfers:
+    download:
+      succeeded: 1440
+      errored: 1440
+      cancelled: 1440
+```
 
 ## Docker
 
@@ -200,6 +207,8 @@ download_dir = /downloads
 delete_searches = False
 # Max seconds to wait for downloads (prevents infinite hangs)
 stalled_timeout = 3600
+# Max seconds to wait for one slskd request to answer (0 = no limit)
+request_timeout = 60
 
 [Release Settings]
 # Use the release manually selected in Lidarr, ignoring the other release settings below

@@ -667,15 +667,17 @@ def slskd_do_enqueue(username, files, file_dir):
         for file in files:
             for directory in download_list["directories"]:
                 if directory["directory"] == file_dir:
-                    for slskd_file in directory["files"]:
-                        if file["filename"] == slskd_file["filename"]:
-                            file_details = {}
-                            file_details["filename"] = file["filename"]
-                            file_details["id"] = slskd_file["id"]
-                            file_details["file_dir"] = file_dir
-                            file_details["username"] = username
-                            file_details["size"] = file["size"]
-                            downloads.append(file_details)
+                    # Old transfers of the same file can still be in slskd's list, so use the newest one
+                    matches = [slskd_file for slskd_file in directory["files"] if slskd_file["filename"] == file["filename"]]
+                    if matches:
+                        slskd_file = max(matches, key=lambda f: f.get("requestedAt") or "")
+                        file_details = {}
+                        file_details["filename"] = file["filename"]
+                        file_details["id"] = slskd_file["id"]
+                        file_details["file_dir"] = file_dir
+                        file_details["username"] = username
+                        file_details["size"] = file["size"]
+                        downloads.append(file_details)
         # Every requested file must be tracked. Returning a short (or empty) list would make the
         # caller treat the album as grabbed with files missing, and an empty list "completes" instantly.
         tracked = {d["filename"] for d in downloads}
@@ -1733,7 +1735,10 @@ def main():
         folder_cache = {}
         broken_user = []
 
-        slskd = slskd_api.SlskdClient(host=slskd_host_url, api_key=slskd_api_key, url_base=slskd_url_base)
+        slskd_request_timeout = config.getint("Slskd", "request_timeout", fallback=60)
+        slskd = slskd_api.SlskdClient(
+            host=slskd_host_url, api_key=slskd_api_key, url_base=slskd_url_base, timeout=slskd_request_timeout or None
+        )
         lidarr = LidarrAPI(lidarr_host_url, lidarr_api_key)
         wanted_records = []
         try:
